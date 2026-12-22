@@ -366,6 +366,64 @@ tbody tr {
   }
 }
 
+/* No celular, cada tarefa vira um cartão */
+@media (max-width: 640px) {
+  body {
+    padding: 10px;
+  }
+
+  table, tbody, tfoot, tbody tr, tbody td {
+    display: block;
+  }
+
+  thead {
+    display: none;
+  }
+
+  tbody tr {
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    margin-bottom: 10px;
+  }
+
+  tbody td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+    overflow-wrap: anywhere;
+    border-bottom: 0;
+  }
+
+  tbody td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  tbody td.acoes, tbody td.ordem-btns {
+    display: flex;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .acoes button, .btn-ordem {
+    min-width: 44px;
+    min-height: 36px;
+  }
+
+  tfoot tr {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  tfoot td:last-child {
+    display: none;
+  }
+}
+
 /* Notificação toast */
 .toast {
   position: fixed;

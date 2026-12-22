@@ -89,13 +89,13 @@ function renderizarTarefas(tarefas) {
     const isLast = index === tarefas.length - 1;
     
     tr.innerHTML = `
-      <td>${tarefa.id}</td>
-      <td>${escapeHtml(tarefa.nome)}</td>
-      <td>${formatarMoeda(custo)}</td>
-      <td>${formatarData(tarefa.data_limite)}</td>
+      <td data-label="ID">${tarefa.id}</td>
+      <td data-label="Tarefa">${escapeHtml(tarefa.nome)}</td>
+      <td data-label="Custo">${formatarMoeda(custo)}</td>
+      <td data-label="Data limite">${formatarData(tarefa.data_limite)}</td>
       <td class="acoes">
         <button class="btn-editar" onclick="abrirModalEditar(${tarefa.id})">Editar</button>
-        <button class="btn-excluir" onclick="abrirModalExcluir(${tarefa.id}, '${escapeHtml(tarefa.nome)}')">Excluir</button>
+        <button class="btn-excluir">Excluir</button>
       </td>
       <td class="ordem-btns">
         <button class="btn-ordem" onclick="moverTarefa(${tarefa.id}, 'subir')" ${isFirst ? 'disabled' : ''} title="Subir">▲</button>
@@ -103,6 +103,9 @@ function renderizarTarefas(tarefas) {
       </td>
     `;
     
+    // O nome não vai para dentro do HTML do botão: aspas nele viravam código
+    tr.querySelector('.btn-excluir').addEventListener('click', () => abrirModalExcluir(tarefa.id, tarefa.nome));
+
     // Eventos de drag and drop
     tr.addEventListener('dragstart', handleDragStart);
     tr.addEventListener('dragend', handleDragEnd);

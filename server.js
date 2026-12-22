@@ -61,7 +61,7 @@ app.get('/api/tarefas/:id', (req, res) => {
   try {
     const db = getDb();
     const { id } = req.params;
-    const result = db.exec(`SELECT * FROM tarefas WHERE id = ${parseInt(id)}`);
+    const result = db.exec('SELECT * FROM tarefas WHERE id = ?', [parseInt(id) || 0]);
     const tarefas = queryToObjects(result);
     if (tarefas.length === 0) {
       return res.status(404).json({ error: 'Tarefa não encontrada' });
@@ -80,10 +80,10 @@ app.post('/api/tarefas', (req, res) => {
     const { nome, custo, data_limite } = req.body;
 
     // Validações
-    if (!nome || nome.trim() === '') {
+    if (typeof nome !== 'string' || nome.trim() === '') {
       return res.status(400).json({ error: 'Nome da tarefa é obrigatório' });
     }
-    if (custo === undefined || custo === null || isNaN(parseFloat(custo)) || parseFloat(custo) < 0) {
+    if (custo === undefined || custo === null || !Number.isFinite(Number(custo)) || Number(custo) < 0) {
       return res.status(400).json({ error: 'Custo deve ser maior ou igual a zero' });
     }
     if (!data_limite) {
@@ -94,10 +94,10 @@ app.post('/api/tarefas', (req, res) => {
       return res.status(400).json({ error: 'Data limite inválida' });
     }
 
-    const nomeLimpo = nome.trim().replace(/'/g, "''");
+    const nomeLimpo = nome.trim();
 
     // Verificar se nome já existe
-    const existente = db.exec(`SELECT id FROM tarefas WHERE LOWER(nome) = LOWER('${nomeLimpo}')`);
+    const existente = db.exec('SELECT id FROM tarefas WHERE LOWER(nome) = LOWER(?)', [nomeLimpo]);
     if (hasResults(existente)) {
       return res.status(400).json({ error: 'Já existe uma tarefa com este nome' });
     }
@@ -107,11 +107,11 @@ app.post('/api/tarefas', (req, res) => {
     const proximaOrdem = maxResult.length > 0 ? maxResult[0].values[0][0] : 1;
 
     // Inserir
-    db.run(`INSERT INTO tarefas (nome, custo, data_limite, ordem_apresentacao) VALUES ('${nomeLimpo}', ${custo}, '${data_limite}', ${proximaOrdem})`);
+    db.run('INSERT INTO tarefas (nome, custo, data_limite, ordem_apresentacao) VALUES (?, ?, ?, ?)', [nomeLimpo, Number(custo), data_limite, proximaOrdem]);
     saveDatabase();
 
     // Buscar tarefa inserida pelo nome (mais confiável que last_insert_rowid no sql.js)
-    const novaResult = db.exec(`SELECT * FROM tarefas WHERE LOWER(nome) = LOWER('${nomeLimpo}')`);
+    const novaResult = db.exec('SELECT * FROM tarefas WHERE LOWER(nome) = LOWER(?)', [nomeLimpo]);
     const novaTarefa = queryToObjects(novaResult)[0];
 
     res.status(201).json(novaTarefa);
@@ -129,10 +129,10 @@ app.put('/api/tarefas/:id', (req, res) => {
     const { nome, custo, data_limite } = req.body;
 
     // Validações
-    if (!nome || nome.trim() === '') {
+    if (typeof nome !== 'string' || nome.trim() === '') {
       return res.status(400).json({ error: 'Nome da tarefa é obrigatório' });
     }
-    if (custo === undefined || custo === null || isNaN(parseFloat(custo)) || parseFloat(custo) < 0) {
+    if (custo === undefined || custo === null || !Number.isFinite(Number(custo)) || Number(custo) < 0) {
       return res.status(400).json({ error: 'Custo deve ser maior ou igual a zero' });
     }
     if (!data_limite) {
@@ -143,26 +143,26 @@ app.put('/api/tarefas/:id', (req, res) => {
       return res.status(400).json({ error: 'Data limite inválida' });
     }
 
-    const idNum = parseInt(id);
-    const nomeLimpo = nome.trim().replace(/'/g, "''");
+    const idNum = parseInt(id) || 0;
+    const nomeLimpo = nome.trim();
 
     // Verificar se existe
-    const existeResult = db.exec(`SELECT * FROM tarefas WHERE id = ${idNum}`);
+    const existeResult = db.exec('SELECT * FROM tarefas WHERE id = ?', [idNum]);
     if (!hasResults(existeResult)) {
       return res.status(404).json({ error: 'Tarefa não encontrada' });
     }
 
     // Verificar nome duplicado
-    const duplicado = db.exec(`SELECT id FROM tarefas WHERE LOWER(nome) = LOWER('${nomeLimpo}') AND id != ${idNum}`);
+    const duplicado = db.exec('SELECT id FROM tarefas WHERE LOWER(nome) = LOWER(?) AND id != ?', [nomeLimpo, idNum]);
     if (hasResults(duplicado)) {
       return res.status(400).json({ error: 'Já existe outra tarefa com este nome' });
     }
 
     // Atualizar
-    db.run(`UPDATE tarefas SET nome = '${nomeLimpo}', custo = ${custo}, data_limite = '${data_limite}' WHERE id = ${idNum}`);
+    db.run('UPDATE tarefas SET nome = ?, custo = ?, data_limite = ? WHERE id = ?', [nomeLimpo, Number(custo), data_limite, idNum]);
     saveDatabase();
 
-    const atualizada = db.exec(`SELECT * FROM tarefas WHERE id = ${idNum}`);
+    const atualizada = db.exec('SELECT * FROM tarefas WHERE id = ?', [idNum]);
     res.json(queryToObjects(atualizada)[0]);
   } catch (err) {
     console.error('Erro ao atualizar tarefa:', err);
@@ -175,15 +175,15 @@ app.delete('/api/tarefas/:id', (req, res) => {
   try {
     const db = getDb();
     const { id } = req.params;
-    const idNum = parseInt(id);
+    const idNum = parseInt(id) || 0;
 
-    const existeResult = db.exec(`SELECT * FROM tarefas WHERE id = ${idNum}`);
+    const existeResult = db.exec('SELECT * FROM tarefas WHERE id = ?', [idNum]);
     if (!hasResults(existeResult)) {
       return res.status(404).json({ error: 'Tarefa não encontrada' });
     }
 
     const tarefa = queryToObjects(existeResult)[0];
-    db.run(`DELETE FROM tarefas WHERE id = ${idNum}`);
+    db.run('DELETE FROM tarefas WHERE id = ?', [idNum]);
     saveDatabase();
 
     res.json({ message: 'Tarefa excluída com sucesso', tarefa });
@@ -199,9 +199,9 @@ app.put('/api/tarefas/:id/reordenar', (req, res) => {
     const db = getDb();
     const { id } = req.params;
     const { direcao } = req.body;
-    const idNum = parseInt(id);
+    const idNum = parseInt(id) || 0;
 
-    const atualResult = db.exec(`SELECT * FROM tarefas WHERE id = ${idNum}`);
+    const atualResult = db.exec('SELECT * FROM tarefas WHERE id = ?', [idNum]);
     if (!hasResults(atualResult)) {
       return res.status(404).json({ error: 'Tarefa não encontrada' });
     }
@@ -230,9 +230,9 @@ app.put('/api/tarefas/:id/reordenar', (req, res) => {
     const idTroca = tarefaTroca.id;
 
     // Trocar ordens
-    db.run(`UPDATE tarefas SET ordem_apresentacao = -1 WHERE id = ${idNum}`);
-    db.run(`UPDATE tarefas SET ordem_apresentacao = ${ordemAtual} WHERE id = ${idTroca}`);
-    db.run(`UPDATE tarefas SET ordem_apresentacao = ${ordemTroca} WHERE id = ${idNum}`);
+    db.run('UPDATE tarefas SET ordem_apresentacao = -1 WHERE id = ?', [idNum]);
+    db.run('UPDATE tarefas SET ordem_apresentacao = ? WHERE id = ?', [ordemAtual, idTroca]);
+    db.run('UPDATE tarefas SET ordem_apresentacao = ? WHERE id = ?', [ordemTroca, idNum]);
     saveDatabase();
 
     res.json({ message: 'Ordem atualizada com sucesso' });
@@ -248,13 +248,20 @@ app.put('/api/tarefas/reordenar/drag', (req, res) => {
     const db = getDb();
     const { ordens } = req.body;
 
+    // A lista precisa trazer cada tarefa existente uma única vez
+    const existentes = new Set(queryToObjects(db.exec('SELECT id FROM tarefas')).map(t => t.id));
+    const ids = Array.isArray(ordens) ? ordens.map(o => o && o.id) : [];
+    if (ids.length !== existentes.size || new Set(ids).size !== ids.length || !ids.every(i => existentes.has(i))) {
+      return res.status(400).json({ error: 'Lista de ordem inválida. Atualize a página.' });
+    }
+
     // Primeiro para negativo
-    for (let i = 0; i < ordens.length; i++) {
-      db.run(`UPDATE tarefas SET ordem_apresentacao = ${-(i + 1)} WHERE id = ${ordens[i].id}`);
+    for (let i = 0; i < ids.length; i++) {
+      db.run('UPDATE tarefas SET ordem_apresentacao = ? WHERE id = ?', [-(i + 1), ids[i]]);
     }
     // Depois para final
-    for (let i = 0; i < ordens.length; i++) {
-      db.run(`UPDATE tarefas SET ordem_apresentacao = ${i + 1} WHERE id = ${ordens[i].id}`);
+    for (let i = 0; i < ids.length; i++) {
+      db.run('UPDATE tarefas SET ordem_apresentacao = ? WHERE id = ?', [i + 1, ids[i]]);
     }
     saveDatabase();
 
